@@ -21,7 +21,7 @@ OVR=mine.json ./run.sh           # a different overrides file
 
 ## getting stack.json
 
-The extractor lives in `../cve-kgrag-extractor/` and runs ON the docker host, steps 4 and 5 in the top-level README. `EXTRACTOR.md` here is the prompt it was written from (a Claude agent on the docker host wrote `extract_stack.py` from it: read only, stdlib python, no secrets in the output).
+The extractor lives in `../cve-kgrag-extractor/` and runs ON the docker host, steps 4 and 5 in the top-level README. `EXTRACTOR_PROMPT.md` in there is the prompt it was written from (a Claude agent on the docker host wrote `extract_stack.py` from it: read only, stdlib python, no secrets in the output).
 
 `tests/stack.json` is a full example of the format.
 
@@ -41,7 +41,6 @@ The extractor lives in `../cve-kgrag-extractor/` and runs ON the docker host, st
 | `07_facts.cypher` | every derived fact with its reason |
 | `tools/json2param.py` | json → cypher `:param` |
 | `tests/` | fake stack + overrides + fake CVEs, asserts |
-| `EXTRACTOR.md` | the prompt for the extractor agent |
 
 It uses its own labels (`:Component`, `:SmartRule`, `:SmartFinding`...) and `reset` only deletes those, the CVE graph is never touched.
 
@@ -182,7 +181,7 @@ applies 1.0  cf_for 0.94  cf_against -0.4  cf 0.9
 
 ## known limits
 
-- not run on the real stack yet, only the test stack. The first real run will probably show images without an image rule, check `./run.sh facts` and add image rules or overrides
+- only run on one real stack so far (2026-11-12, results in the top-level README). Other stacks will probably have images without an image rule, check `./run.sh facts` and add image rules or overrides
 - exposure only knows about ports the router forwards if u tell it (`internet_ports`). UPnP, ipv6 without NAT, cloudflare tunnels etc are invisible to it
 - reach goes through ANY traefik router, it doesnt check if the router's entrypoint is one of the forwarded ports. A lan-only entrypoint still makes its targets "internet"
 - still no version matching, `image_version` is collected and shown but the rules dont use it (the dataset has no version ranges, the only place they live is the CVE description text, like "before 2.15.0")

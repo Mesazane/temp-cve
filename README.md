@@ -23,7 +23,7 @@ docker compose up -d neo4j
 docker logs -f cve-neo4j      # wait for "Started.", then ctrl+c
 ```
 
-The browser is on http://localhost:7474 (user `neo4j`, password from `.env`).
+The browser is on http://localhost:7474 (user `neo4j`, password from `.env`). Its only published on localhost, so from another machine use a tunnel: `ssh -L 7474:localhost:7474 -L 7687:localhost:7687 me@thismachine`.
 
 ### 3. load the CVE graph (first time only)
 
@@ -45,11 +45,7 @@ Copy the extractor folder over and run it there (NOT on this machine, unless thi
 sh run.sh                     # writes stack.json
 ```
 
-`run.sh` throws the warnings away (`2> /dev/null`). The first time on a new host its worth running it by hand instead, so u see what came out null (traefik API not reachable, torrc not readable, routers without a target...):
-
-```
-python3 extract_stack.py > stack.json
-```
+Read the warnings it prints, they say what came out null (traefik API not reachable, torrc not readable, routers without a target...). If the extractor fails or finds 0 containers, `run.sh` exits with an error and keeps the old `stack.json`.
 
 It only reads, it never starts/stops/execs anything, and it doesnt put env vars or passwords in the file (rules in `cve-kgrag-extractor/EXTRACTOR_PROMPT.md`).
 
@@ -154,7 +150,7 @@ Then the ranking. Evidence rules vote (positives `a + b(1 - a)`, negatives `a + 
 
 ## the extractor
 
-`extract_stack.py` runs ON the docker host (not this machine). Its written from the prompt in `cve-kgrag-extractor/EXTRACTOR_PROMPT.md` (same file as `smart-advisor/EXTRACTOR.md`), which was handed to a Claude agent on the host. The rules it follows:
+`extract_stack.py` runs ON the docker host (not this machine). Its written from the prompt in `cve-kgrag-extractor/EXTRACTOR_PROMPT.md`, which was handed to a Claude agent on the host. The rules it follows:
 
 - READ ONLY, never starts/stops/execs anything. The only network call is GET on the traefik API
 - no container env vars (only `*VERSION` vars from the IMAGE config), no traefik auth hashes, no file contents except `HiddenServicePort` lines from a torrc
