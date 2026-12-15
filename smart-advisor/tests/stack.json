@@ -1,0 +1,140 @@
+{
+  "schema": "smart-advisor.stack/1",
+  "collected_at": "2026-11-12T00:00:00Z",
+  "host": {
+    "hostname": "test-host",
+    "os": "Debian GNU/Linux 12 (bookworm)",
+    "kernel": "6.1.0-26-amd64",
+    "docker": {"engine": "27.3.1", "containerd": "1.7.22", "runc": "1.1.14", "compose": "2.29.7",
+               "build_time": "2026-01-01T00:00:00Z"},
+    "interfaces": [
+      {"name": "lo", "addrs": ["127.0.0.1", "::1"]},
+      {"name": "eno1", "addrs": ["192.168.1.10", "fe80::1"]},
+      {"name": "wg0", "addrs": ["10.8.0.1"]},
+      {"name": "docker0", "addrs": ["172.17.0.1"]}
+    ]
+  },
+  "networks": [
+    {"name": "edge_proxy", "driver": "bridge", "internal": false},
+    {"name": "apps_default", "driver": "bridge", "internal": false}
+  ],
+  "containers": [
+    {"name": "t-proxy", "project": "edge", "service": "traefik", "state": "running",
+     "image": "traefik:v3.1", "image_id": "sha256:aaaa", "image_tags": ["traefik:v3.1"], "image_digests": ["traefik@sha256:aaaa"],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "image_version": "3.1.0", "image_version_source": "label",
+     "network_mode": "edge_proxy", "networks": ["edge_proxy", "apps_default"],
+     "ports": [{"host_ip": "0.0.0.0", "host_port": 443, "container_port": 443, "proto": "tcp"},
+               {"host_ip": "0.0.0.0", "host_port": 80, "container_port": 80, "proto": "tcp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-idp", "project": "edge", "service": "authelia", "state": "running",
+     "image": "authelia/authelia:4.38", "image_id": "sha256:bbbb", "image_tags": ["authelia/authelia:4.38"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "edge_proxy", "networks": ["edge_proxy"],
+     "ports": [{"host_ip": "0.0.0.0", "host_port": 9091, "container_port": 9091, "proto": "tcp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-app", "project": "apps", "service": "app", "state": "running",
+     "image": "ghcr.io/example/app:1.0", "image_id": "sha256:cccc", "image_tags": ["ghcr.io/example/app:1.0"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "apps_default", "networks": ["apps_default"],
+     "ports": [{"host_ip": "0.0.0.0", "host_port": 8080, "container_port": 80, "proto": "tcp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-lan", "project": "apps", "service": "lan", "state": "running",
+     "image": "example/lan:2", "image_id": "sha256:dddd", "image_tags": ["example/lan:2"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "apps_default", "networks": ["apps_default"],
+     "ports": [{"host_ip": "0.0.0.0", "host_port": 8081, "container_port": 80, "proto": "tcp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-internal", "project": "apps", "service": "db", "state": "running",
+     "image": "postgres:16-alpine", "image_id": "sha256:eeee", "image_tags": ["postgres:16-alpine"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "image_version": "16.4", "image_version_source": "env:PG_VERSION",
+     "network_mode": "apps_default", "networks": ["apps_default"],
+     "ports": [], "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-vpn", "project": "dns", "service": "coredns", "state": "running",
+     "image": "coredns/coredns:1.11.1", "image_id": "sha256:ffff", "image_tags": ["coredns/coredns:1.11.1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "dns_default", "networks": ["dns_default"],
+     "ports": [{"host_ip": "10.8.0.1", "host_port": 53, "container_port": 53, "proto": "udp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-guess", "project": "apps", "service": "guess", "state": "running",
+     "image": "acme/__test_guess:1.0", "image_id": "sha256:1111", "image_tags": ["acme/__test_guess:1.0"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "apps_default", "networks": ["apps_default"],
+     "ports": [{"host_ip": "0.0.0.0", "host_port": 8082, "container_port": 80, "proto": "tcp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-sock", "project": "ops", "service": "sock", "state": "running",
+     "image": "example/sock:1", "image_id": "sha256:2222", "image_tags": ["example/sock:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "ops_default", "networks": ["ops_default"], "ports": [],
+     "mounts": [{"type": "bind", "source": "/var/run/docker.sock", "target": "/var/run/docker.sock", "rw": false}],
+     "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-garage", "project": "ops", "service": "garage", "state": "running",
+     "image": "dxflrs/garage:v2.1.0", "image_id": "sha256:3333", "image_tags": ["dxflrs/garage:v2.1.0"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "ops_default", "networks": ["ops_default"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-bareid", "project": "apps", "service": "cache", "state": "running",
+     "image": "e0eb7c480958", "image_id": "sha256:e0eb7c480958aaaa", "image_tags": [], "image_digests": ["redis@sha256:4444"],
+     "image_created": null, "created": "2026-01-02T00:00:00Z",
+     "network_mode": "apps_default", "networks": ["apps_default"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-local", "project": "web", "service": "site", "state": "running",
+     "image": "example/local:1", "image_id": "sha256:5555", "image_tags": ["example/local:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "web_default", "networks": ["web_default"],
+     "ports": [{"host_ip": "127.0.0.1", "host_port": 5000, "container_port": 80, "proto": "tcp"}],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-tor", "project": "web", "service": "tor", "state": "running",
+     "image": "web-tor", "image_id": "sha256:6666", "image_tags": ["web-tor:latest"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "web_default", "networks": ["web_default"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-hostnet", "project": "ops", "service": "monitor", "state": "running",
+     "image": "example/hostnet:1", "image_id": "sha256:7777", "image_tags": ["example/hostnet:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "host", "networks": [], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-ignored", "project": "ops", "service": "ignored", "state": "running",
+     "image": "postgres:16", "image_id": "sha256:8888", "image_tags": ["postgres:16"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "ops_default", "networks": ["ops_default"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""}
+  ],
+  "traefik": {
+    "container": "t-proxy",
+    "source": "api",
+    "exposed_by_default": true,
+    "entrypoints": [{"name": "websecure", "address": ":443"}, {"name": "web", "address": ":80"}],
+    "routers": [
+      {"name": "app@docker", "rule": "Host(`app.example.com`)", "entrypoints": ["websecure"],
+       "middlewares": ["authelia@docker"], "service": "app@docker", "provider": "docker",
+       "status": "enabled", "implicit": false, "target_container": "t-app"},
+      {"name": "t-internal@docker", "rule": "Host(`t-internal`)", "entrypoints": ["web", "websecure"],
+       "middlewares": [], "service": "t-internal@docker", "provider": "docker",
+       "status": "enabled", "implicit": true, "target_container": "t-internal"},
+      {"name": "dashboard@internal", "rule": "Host(`traefik.example.com`)", "entrypoints": ["websecure"],
+       "middlewares": [], "service": "api@internal", "provider": "internal",
+       "status": "enabled", "implicit": false, "target_container": null}
+    ],
+    "middlewares": [
+      {"name": "authelia@docker", "type": "forwardAuth", "auth_address": "http://t-idp:9091/api/verify"}
+    ]
+  },
+  "onion_services": [
+    {"tor_container": "t-tor", "target_container": "t-local", "target": "t-local:80"}
+  ]
+}

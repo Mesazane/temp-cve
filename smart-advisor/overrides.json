@@ -1,0 +1,14 @@
+{
+  "internet_ports": [80, 443],
+  "exposure": {
+    "shinyshoe-tor": "internet",
+    "lestallum-tor": "internet"
+  },
+  "role": {},
+  "products": {
+    "shinyshoe-tor": ["torproject:tor"],
+    "lestallum-tor": ["torproject:tor"]
+  },
+  "routes": [],
+  "ignore": []
+}

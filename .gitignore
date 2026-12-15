@@ -1,0 +1,28 @@
+# secrets
+.env
+!.env.example
+
+# the dataset, 1.3G and 3 files are over github's 100MB limit
+# (only the stats file is kept, the README quotes its numbers)
+cve-kgrag/knowledge_graph/*
+!cve-kgrag/knowledge_graph/knowledge_graph_statistics.json
+cve-kgrag/.cache/
+
+# real host inventory: hostname, LAN ips, real domains in the traefik rules
+# (smart-advisor/tests/stack.json is fake and stays in)
+smart-advisor/stack.json
+cve-kgrag-extractor/stack.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# tools / editors / os
+graphify-out/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store

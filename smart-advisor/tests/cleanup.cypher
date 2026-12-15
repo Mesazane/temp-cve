@@ -1,0 +1,1 @@
+MATCH (n:SmartTest) DETACH DELETE n;

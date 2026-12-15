@@ -1,0 +1,22 @@
+{
+  "internet_ports": [443],
+  "exposure": {"t-tor": "internet"},
+  "role": {"t-hostnet": "mgmt"},
+  "products": {
+    "t-proxy": ["test:proxy"],
+    "t-idp": [],
+    "t-app": ["test:app"],
+    "t-lan": ["test:lan"],
+    "t-internal": ["test:internal"],
+    "t-vpn": ["test:vpn"],
+    "t-sock": ["test:sock"],
+    "t-bareid": [],
+    "t-local": [],
+    "t-tor": [],
+    "t-hostnet": [],
+    "docker-engine": ["test:runtime"],
+    "containerd": []
+  },
+  "routes": [],
+  "ignore": ["t-ignored", "runc"]
+}
