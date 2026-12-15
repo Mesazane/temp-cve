@@ -14,6 +14,10 @@
     "t-local": [],
     "t-tor": [],
     "t-hostnet": [],
+    "t-ep-lan": [],
+    "t-ep-mix": [],
+    "t-ep-none": [],
+    "t-ep-unknown": [],
     "docker-engine": ["test:runtime"],
     "containerd": []
   },

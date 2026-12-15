@@ -15,7 +15,7 @@ OVR=mine.json ./run.sh           # a different overrides file
 ./run.sh facts                   # what it derived about every container + WHY (check this first)
 ./run.sh report
 ./run.sh explain CVE-2022-0543
-./run.sh test                    # 44 asserts on a fake stack (wipes the last real run, re-run after)
+./run.sh test                    # 48 asserts on a fake stack (wipes the last real run, re-run after)
 ./run.sh reset
 ```
 
@@ -92,7 +92,7 @@ Forward chaining from raw docker facts. Each derived fact keeps a `*_why`, so `.
 | `role` | overrides → is the traefik container → proxy → image rule → `app` |
 | products | overrides → image rule → **guess**: `org/name` = `vendor:product`, then `name` alone (not for generic names like `server`, `app`, `hub`) |
 | `exposure` | per published port: all interfaces + forwarded port = internet, all interfaces = lan, ip of a `wg*`/`tailscale*` iface = vpn, `127.0.0.1` = local, no ports = internal, `network_mode: host` = lan. Highest one wins |
-| `reach` | exposure, raised by anything that `ROUTES_TO` it (up to 3 hops). Implicit traefik routers (exposedByDefault) to a db or dns server are skipped, traefik speaks http and that doesnt really reach postgres or coredns |
+| `reach` | exposure, raised by anything that `ROUTES_TO` it (up to 3 hops). A traefik route counts as its entrypoint's published port, not traefik's highest one: entrypoint `:8443` published on a port the router doesnt forward = lan. Unknown entrypoints fall back to traefik's exposure. Implicit traefik routers (exposedByDefault) to a db or dns server are skipped, traefik speaks http and that doesnt really reach postgres or coredns |
 | `behind_auth` | every route into it has a forwardAuth / basicAuth middleware and it doesnt publish to the internet itself |
 | `host_root` | docker.sock mounted, privileged, host pid, or cap_add SYS_ADMIN |
 | `updated` | image build date (`docker image inspect .Created`) |
@@ -173,9 +173,9 @@ applies 1.0  cf_for 0.94  cf_against -0.4  cf 0.9
 
 ### testing
 
-`./run.sh test` puts `tests/stack.json` (14 fake containers) through the REAL loader + derivation, with fake products/CVEs (`:SmartTest`). 44 asserts:
+`./run.sh test` puts `tests/stack.json` (18 fake containers) through the REAL loader + derivation, with fake products/CVEs (`:SmartTest`). 48 asserts:
 
-- 30 on derivation: every exposure case, reach through traefik and through onion, implicit db router skipped, behind_auth, roles from each source, repo normalization (incl. the bare image id), guessed products, garage NOT guessed, host_root, ignore list, compose grouping
+- 34 on derivation: every exposure case, reach through traefik (per entrypoint) and through onion, implicit db router skipped, behind_auth, roles from each source, repo normalization (incl. the bare image id), guessed products, garage NOT guessed, host_root, ignore list, compose grouping
 - 12 cf cases worked out by hand (the 9 from advisor + guessed product, docker.sock, runtime escape)
 - the full ranking order + the why string of #1
 
@@ -183,7 +183,7 @@ applies 1.0  cf_for 0.94  cf_against -0.4  cf 0.9
 
 - only run on one real stack so far (2026-11-12, results in the top-level README). Other stacks will probably have images without an image rule, check `./run.sh facts` and add image rules or overrides
 - exposure only knows about ports the router forwards if u tell it (`internet_ports`). UPnP, ipv6 without NAT, cloudflare tunnels etc are invisible to it
-- reach goes through ANY traefik router, it doesnt check if the router's entrypoint is one of the forwarded ports. A lan-only entrypoint still makes its targets "internet"
+- reach checks the entrypoint of a traefik route only when traefik is the first hop and publishes its ports. With `network_mode: host` or behind another router (tor → traefik → app) it uses the exposure of the first hop
 - still no version matching, `image_version` is collected and shown but the rules dont use it (the dataset has no version ranges, the only place they live is the CVE description text, like "before 2.15.0")
 - the kernel isnt a component (`linux:linux_kernel` has thousands of CVEs and would drown everything), but kernel bugs are the real container escapes
 - `AFFECTS` was loaded by product name only, so same-named products of other vendors leak in
