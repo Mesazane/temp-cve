@@ -25,7 +25,8 @@
      "image_version": "3.1.0", "image_version_source": "label",
      "network_mode": "edge_proxy", "networks": ["edge_proxy", "apps_default"],
      "ports": [{"host_ip": "0.0.0.0", "host_port": 443, "container_port": 443, "proto": "tcp"},
-               {"host_ip": "0.0.0.0", "host_port": 80, "container_port": 80, "proto": "tcp"}],
+               {"host_ip": "0.0.0.0", "host_port": 80, "container_port": 80, "proto": "tcp"},
+               {"host_ip": "0.0.0.0", "host_port": 8088, "container_port": 8443, "proto": "tcp"}],
      "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
 
     {"name": "t-idp", "project": "edge", "service": "authelia", "state": "running",
@@ -112,13 +113,38 @@
      "image": "postgres:16", "image_id": "sha256:8888", "image_tags": ["postgres:16"], "image_digests": [],
      "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
      "network_mode": "ops_default", "networks": ["ops_default"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-ep-lan", "project": "eps", "service": "t-ep-lan", "state": "running",
+     "image": "example/ep:1", "image_id": "sha256:9999", "image_tags": ["example/ep:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "edge_proxy", "networks": ["edge_proxy"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-ep-mix", "project": "eps", "service": "t-ep-mix", "state": "running",
+     "image": "example/ep:1", "image_id": "sha256:9999", "image_tags": ["example/ep:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "edge_proxy", "networks": ["edge_proxy"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-ep-none", "project": "eps", "service": "t-ep-none", "state": "running",
+     "image": "example/ep:1", "image_id": "sha256:9999", "image_tags": ["example/ep:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "edge_proxy", "networks": ["edge_proxy"], "ports": [],
+     "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""},
+
+    {"name": "t-ep-unknown", "project": "eps", "service": "t-ep-unknown", "state": "running",
+     "image": "example/ep:1", "image_id": "sha256:9999", "image_tags": ["example/ep:1"], "image_digests": [],
+     "image_created": "2026-01-01T00:00:00Z", "created": "2026-01-02T00:00:00Z",
+     "network_mode": "edge_proxy", "networks": ["edge_proxy"], "ports": [],
      "mounts": [], "privileged": false, "cap_add": [], "pid_mode": ""}
   ],
   "traefik": {
     "container": "t-proxy",
     "source": "api",
     "exposed_by_default": true,
-    "entrypoints": [{"name": "websecure", "address": ":443"}, {"name": "web", "address": ":80"}],
+    "entrypoints": [{"name": "websecure", "address": ":443"}, {"name": "web", "address": ":80"},
+                    {"name": "lan", "address": ":8443/tcp"}, {"name": "metrics", "address": ":9100"}],
     "routers": [
       {"name": "app@docker", "rule": "Host(`app.example.com`)", "entrypoints": ["websecure"],
        "middlewares": ["authelia@docker"], "service": "app@docker", "provider": "docker",
@@ -128,7 +154,19 @@
        "status": "enabled", "implicit": true, "target_container": "t-internal"},
       {"name": "dashboard@internal", "rule": "Host(`traefik.example.com`)", "entrypoints": ["websecure"],
        "middlewares": [], "service": "api@internal", "provider": "internal",
-       "status": "enabled", "implicit": false, "target_container": null}
+       "status": "enabled", "implicit": false, "target_container": null},
+      {"name": "t-ep-lan@docker", "rule": "Host(`t-ep-lan.example.com`)", "entrypoints": ["lan"],
+       "middlewares": [], "service": "t-ep-lan@docker", "provider": "docker",
+       "status": "enabled", "implicit": false, "target_container": "t-ep-lan"},
+      {"name": "t-ep-mix@docker", "rule": "Host(`t-ep-mix.example.com`)", "entrypoints": ["lan", "websecure"],
+       "middlewares": [], "service": "t-ep-mix@docker", "provider": "docker",
+       "status": "enabled", "implicit": false, "target_container": "t-ep-mix"},
+      {"name": "t-ep-none@docker", "rule": "Host(`t-ep-none.example.com`)", "entrypoints": ["metrics"],
+       "middlewares": [], "service": "t-ep-none@docker", "provider": "docker",
+       "status": "enabled", "implicit": false, "target_container": "t-ep-none"},
+      {"name": "t-ep-unknown@docker", "rule": "Host(`t-ep-unknown.example.com`)", "entrypoints": ["gone"],
+       "middlewares": [], "service": "t-ep-unknown@docker", "provider": "docker",
+       "status": "enabled", "implicit": false, "target_container": "t-ep-unknown"}
     ],
     "middlewares": [
       {"name": "authelia@docker", "type": "forwardAuth", "auth_address": "http://t-idp:9091/api/verify"}

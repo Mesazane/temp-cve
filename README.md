@@ -23,7 +23,7 @@ docker compose up -d neo4j
 docker logs -f cve-neo4j      # wait for "Started.", then ctrl+c
 ```
 
-The browser is on http://localhost:7474 (user `neo4j`, password from `.env`).
+The browser is on http://localhost:7474 (user `neo4j`, password from `.env`). Its only published on localhost, so from another machine use a tunnel: `ssh -L 7474:localhost:7474 -L 7687:localhost:7687 me@thismachine`.
 
 ### 3. load the CVE graph (first time only)
 
@@ -45,11 +45,7 @@ Copy the extractor folder over and run it there (NOT on this machine, unless thi
 sh run.sh                     # writes stack.json
 ```
 
-`run.sh` throws the warnings away (`2> /dev/null`). The first time on a new host its worth running it by hand instead, so u see what came out null (traefik API not reachable, torrc not readable, routers without a target...):
-
-```
-python3 extract_stack.py > stack.json
-```
+Read the warnings it prints, they say what came out null (traefik API not reachable, torrc not readable, routers without a target...). If the extractor fails or finds 0 containers, `run.sh` exits with an error and keeps the old `stack.json`.
 
 It only reads, it never starts/stops/execs anything, and it doesnt put env vars or passwords in the file (rules in `cve-kgrag-extractor/EXTRACTOR_PROMPT.md`).
 
@@ -75,7 +71,7 @@ python3 -c "import json; print(len(json.load(open('smart-advisor/stack.json'))['
 
 ```
 cd smart-advisor
-./run.sh test                 # optional: 44 asserts on a fake stack (wipes the last real run, so do it BEFORE)
+./run.sh test                 # optional: 48 asserts on a fake stack (wipes the last real run, so do it BEFORE)
 ./run.sh                      # load stack.json + derive + infer + print the report
 ./run.sh facts                # what it figured out about every container and why, check this first
 ./run.sh explain CVE-2025-64529
@@ -146,7 +142,7 @@ extract_stack.py  ──► stack.json ──► 01_load      raw docker facts �
         like router port forwards)
 ```
 
-Derivation is forward chaining too. Exposure comes from published ports and which interface they bind to (all interfaces + a forwarded port = internet, a `wg*` ip = vpn, `127.0.0.1` = local...), reach goes up through traefik routes and onion services, behind_auth comes from traefik forwardAuth/basicAuth middlewares. The docker engine, containerd and runc become components, so R8 finally fires, and N2 works off real middlewares. A new premise rule P1 pushes down findings where the product was only guessed from the image name.
+Derivation is forward chaining too. Exposure comes from published ports and which interface they bind to (all interfaces + a forwarded port = internet, a `wg*` ip = vpn, `127.0.0.1` = local...), reach goes up through traefik routes (only as far as the published port behind the router's entrypoint) and onion services, behind_auth comes from traefik forwardAuth/basicAuth middlewares. The docker engine, containerd and runc become components, so R8 finally fires, and N2 works off real middlewares. A new premise rule P1 pushes down findings where the product was only guessed from the image name.
 
 Then the ranking. Evidence rules vote (positives `a + b(1 - a)`, negatives `a + b(1 + a)`, mixed `(P + N) / (1 - min(|P|,|N|))`), premise rules dont vote and instead scale everything by `(1 + cf)` ("does this CVE even apply to my install?"). The full rule table and the math are in `smart-advisor/README.md`.
 
@@ -154,7 +150,7 @@ Then the ranking. Evidence rules vote (positives `a + b(1 - a)`, negatives `a + 
 
 ## the extractor
 
-`extract_stack.py` runs ON the docker host (not this machine). Its written from the prompt in `cve-kgrag-extractor/EXTRACTOR_PROMPT.md` (same file as `smart-advisor/EXTRACTOR.md`), which was handed to a Claude agent on the host. The rules it follows:
+`extract_stack.py` runs ON the docker host (not this machine). Its written from the prompt in `cve-kgrag-extractor/EXTRACTOR_PROMPT.md`, which was handed to a Claude agent on the host. The rules it follows:
 
 - READ ONLY, never starts/stops/execs anything. The only network call is GET on the traefik API
 - no container env vars (only `*VERSION` vars from the IMAGE config), no traefik auth hashes, no file contents except `HiddenServicePort` lines from a torrc
@@ -166,7 +162,7 @@ Output is schema `smart-advisor.stack/1`, fields documented in `EXTRACTOR_PROMPT
 
 Last real run is from 2026-11-12: 1,442 findings over 23 of the 34 components (31 containers + docker engine, containerd, runc), 3 of them urgent (cf >= 0.7).
 
-Interesting bit: it doesnt agree with the old hand-typed advisor on the top 3 (that one had 1,394 findings, also 3 urgent). advisor's #1 was `formbricks-redis` / CVE-2022-0543 at 0.85 (KEV, critical). smart-advisor puts `formbricks-spicedb-1` on top (CVE-2025-64529 and CVE-2025-65111, both 0.88, "internet-facing, no auth, no click, initial access") and then `affine` / CVE-2026-21853 at 0.72. Both of those say "internet-facing", so my guess is the derived reach found routes the hand-typed facts didnt have. Could also be traefik's exposedByDefault getting over-counted (smart-advisor doesnt check which entrypoint a router is on, see its limits). I havent checked which one yet, `./run.sh explain CVE-2025-64529` and `./run.sh facts` are where to start.
+Interesting bit: it doesnt agree with the old hand-typed advisor on the top 3 (that one had 1,394 findings, also 3 urgent). advisor's #1 was `formbricks-redis` / CVE-2022-0543 at 0.85 (KEV, critical). smart-advisor puts `formbricks-spicedb-1` on top (CVE-2025-64529 and CVE-2025-65111, both 0.88, "internet-facing, no auth, no click, initial access") and then `affine` / CVE-2026-21853 at 0.72. Both of those say "internet-facing", so my guess is the derived reach found routes the hand-typed facts didnt have. Could also be traefik's exposedByDefault getting over-counted. That run was from before smart-advisor checked which entrypoint a router is on, so it needs a re-run. I havent checked which one yet, `./run.sh explain CVE-2025-64529` and `./run.sh facts` are where to start.
 
 ## limits
 

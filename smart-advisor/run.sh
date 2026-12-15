@@ -20,7 +20,7 @@ q() {
 # load + knowledge + derive share one cypher-shell session, thats where $stack / $ovr live
 build() {
   local stack="$1" ovr="$2"
-  [ -f "$stack" ] || { echo "no such file: $stack (make it with the extractor, see EXTRACTOR_PROMPT.md)"; exit 2; }
+  [ -f "$stack" ] || { echo "no such file: $stack (make it with the extractor, see ../cve-kgrag-extractor/EXTRACTOR_PROMPT.md)"; exit 2; }
   [ -f "$ovr" ]   || { echo "no such file: $ovr"; exit 2; }
   echo "# stack: $stack  overrides: $ovr"
   q < 00_reset.cypher

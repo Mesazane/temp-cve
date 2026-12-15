@@ -6,7 +6,7 @@
 //   (:ComposeStack)-[:HAS_SERVICE {service}]->(:Component {kind:'container'})
 //   (:Component)-[:ON_NET]->(:DockerNet)
 //   (:Component)-[:PUBLISHES {host_ip, host_port, container_port, proto}]->(:DockerHost)
-//   (traefik:Component)-[:ROUTES_TO {via:'traefik', router, rule, middlewares, mw_types, implicit}]->(:Component)
+//   (traefik:Component)-[:ROUTES_TO {via:'traefik', router, rule, middlewares, mw_types, implicit, ep_ports}]->(:Component)
 //   (tor:Component)-[:ROUTES_TO {via:'onion'}]->(:Component)
 //   (:Component {kind:'runtime'})  docker engine / containerd / runc, from host.docker
 // ============================================================
@@ -73,6 +73,9 @@ CREATE (:Component {name: r[0], kind: 'runtime', image: r[1], version: r[2],
 
 // ---- traefik routers ---------------------------------------------------
 // middleware names show up with or without "@provider", compare without it
+// ep_ports = the CONTAINER ports traefik listens on for this router, like ['443/tcp']
+//   (address is "[host]:port[/proto]"). null if any entrypoint is unknown, 03_derive then
+//   falls back to traefik's own exposure
 WITH $stack.traefik AS t WHERE t IS NOT NULL
 MATCH (tr:Component {name: t.container})
 SET tr.is_traefik = true, tr.exposed_by_default = t.exposed_by_default
@@ -83,11 +86,17 @@ WITH t, tr, r, target WHERE target <> tr AND coalesce(r.status, 'enabled') = 'en
 WITH tr, r, target,
      [m IN coalesce(t.middlewares, [])
       WHERE split(m.name, '@')[0] IN [x IN coalesce(r.middlewares, []) | split(x, '@')[0]]
-      | toLower(coalesce(m.type, ''))] AS mw_types
+      | toLower(coalesce(m.type, ''))] AS mw_types,
+     [n IN coalesce(r.entrypoints, []) |
+      head([e IN coalesce(t.entrypoints, []) WHERE e.name = n AND e.address IS NOT NULL | e.address])] AS addrs
+WITH tr, r, target, mw_types,
+     CASE WHEN size(addrs) > 0 AND all(a IN addrs WHERE a IS NOT NULL)
+          THEN [a IN addrs | split(split(a, '/')[0], ':')[-1] + '/' + coalesce(split(a, '/')[1], 'tcp')]
+     END AS ep_ports
 CREATE (tr)-[:ROUTES_TO {via: 'traefik', router: r.name, rule: coalesce(r.rule, ''),
                          entrypoints: coalesce(r.entrypoints, []),
                          middlewares: coalesce(r.middlewares, []), mw_types: mw_types,
-                         implicit: coalesce(r.implicit, false)}]->(target);
+                         implicit: coalesce(r.implicit, false), ep_ports: ep_ports}]->(target);
 
 // ---- onion services + hand-written routes ----------------------------
 UNWIND coalesce($stack.onion_services, []) AS o

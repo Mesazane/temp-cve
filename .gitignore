@@ -12,6 +12,7 @@ cve-kgrag/.cache/
 # (smart-advisor/tests/stack.json is fake and stays in)
 smart-advisor/stack.json
 cve-kgrag-extractor/stack.json
+cve-kgrag-extractor/stack.json.tmp
 
 # python
 __pycache__/

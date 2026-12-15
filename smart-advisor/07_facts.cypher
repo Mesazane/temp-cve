@@ -25,5 +25,6 @@ ORDER BY stack, component;
 
 MATCH (a:Component)-[r:ROUTES_TO]->(b:Component)
 RETURN a.name AS from, b.name AS to, r.via AS via, r.router AS router, r.rule AS rule,
+       r.entrypoints AS entrypoints, coalesce(r.level, a.exposure) AS route_level,
        r.middlewares AS middlewares, r.implicit AS implicit
 ORDER BY from, to;

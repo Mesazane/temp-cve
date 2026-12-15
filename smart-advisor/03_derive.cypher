@@ -7,7 +7,7 @@
 //   4. updated   image build date
 //   5. host_root docker.sock / privileged / host pid
 //   6. exposure  from published ports + host interfaces + overrides
-//   7. reach     exposure, raised by anything that routes to it
+//   7. reach     exposure, raised by anything that routes to it (traefik: per entrypoint)
 //   8. behind_auth  every route to it has an auth middleware
 // needs $ovr (overrides.json)
 // ============================================================
@@ -112,19 +112,20 @@ SET i.kind = CASE WHEN i.name =~ '(wg|tailscale|tun|tap|zt|nebula|ts).*' THEN 'v
 //   127.0.0.1 / ::1                       -> local
 //   ip of a lan interface                 -> lan (internet if forwarded)
 // network_mode host -> lan (it listens on the host directly, ports arent listed)
-MATCH (x:Component)
-OPTIONAL MATCH (x)-[p:PUBLISHES]->(h:DockerHost)
+MATCH (:Component)-[p:PUBLISHES]->(h:DockerHost)
 OPTIONAL MATCH (h)-[:HAS_IFACE]->(i:HostIface) WHERE p.host_ip IN i.addrs
-WITH x, p, i, coalesce($ovr.internet_ports, []) AS fwd
-WITH x, p,
-     CASE
-       WHEN p IS NULL THEN null
+WITH p, collect(i.kind) AS kinds, coalesce($ovr.internet_ports, []) AS fwd
+SET p.level = CASE
        WHEN p.host_ip IN ['', '0.0.0.0', '::'] AND p.host_port IN fwd THEN 'internet'
        WHEN p.host_ip IN ['', '0.0.0.0', '::'] THEN 'lan'
        WHEN p.host_ip IN ['127.0.0.1', '::1'] THEN 'local'
-       WHEN i.kind = 'vpn' THEN 'vpn'
+       WHEN 'vpn' IN kinds THEN 'vpn'
        WHEN p.host_port IN fwd THEN 'internet'
-       ELSE 'lan' END AS lvl
+       ELSE 'lan' END;
+
+MATCH (x:Component)
+OPTIONAL MATCH (x)-[p:PUBLISHES]->(:DockerHost)
+WITH x, p, p.level AS lvl
 WITH x, collect(CASE WHEN lvl IS NOT NULL THEN {lvl: lvl, why: 'port ' + toString(p.host_port) + '/' + p.proto + ' on '
          + CASE WHEN p.host_ip IN ['', '0.0.0.0', '::'] THEN 'all interfaces' ELSE p.host_ip END
          + CASE lvl WHEN 'internet' THEN ' (forwarded, overrides.internet_ports)' ELSE '' END} END) AS ports
@@ -139,18 +140,32 @@ SET x.exposure = CASE WHEN x.kind = 'runtime' THEN 'host' WHEN o IS NOT NULL THE
                           ELSE best.why END;
 
 // ---- 7. reach -------------------------------------------------------------
-// start at exposure, then anything routed to (up to 3 hops) gets the router's exposure if thats higher
+// 7a. a traefik router is only as exposed as the entrypoints its on: entrypoint -> container port
+//     -> published port -> that port's level (highest wins, not published = internal)
+//     no level (= use traefik's own exposure) if the entrypoints are unknown, traefik publishes
+//     nothing (host network), or its exposure comes from overrides.json
+MATCH (tr:Component)-[r:ROUTES_TO {via: 'traefik'}]->(:Component)
+WHERE r.ep_ports IS NOT NULL AND $ovr.exposure[tr.name] IS NULL
+  AND EXISTS { (tr)-[:PUBLISHES]->(:DockerHost) }
+OPTIONAL MATCH (tr)-[p:PUBLISHES]->(:DockerHost)
+WHERE toString(p.container_port) + '/' + p.proto IN r.ep_ports
+WITH r, collect(p.level) AS lvls
+SET r.level = coalesce(head([l IN ['internet', 'lan', 'vpn', 'local'] WHERE l IN lvls]), 'internal');
+
+// 7b. start at exposure, then anything routed to (up to 3 hops) gets the level of the route's first hop
+// if thats higher (a later traefik hop, like tor -> traefik -> app, isnt narrowed by entrypoint)
 // implicit traefik routers (exposedByDefault) to a db or dns server are skipped, traefik speaks
 // http and postgres/redis/coredns behind a Host() rule isnt really reachable that way
 MATCH (x:Component) SET x.reach = x.exposure, x.reach_why = null;
 
 MATCH path = (s:Component)-[:ROUTES_TO*1..3]->(t:Component)
 WHERE NOT any(r IN relationships(path) WHERE r.implicit AND endNode(r).role IN ['db', 'dns'])
-WITH t, s, path, {internet: 4, lan: 3, vpn: 2, local: 1, internal: 0, host: 0} AS rank
-WITH t, rank, s, path ORDER BY rank[s.exposure] DESC, length(path)
-WITH t, rank, head(collect({s: s, path: path})) AS best
-WHERE rank[best.s.exposure] > rank[t.exposure]
-SET t.reach = best.s.exposure,
+WITH t, path, coalesce(head(relationships(path)).level, s.exposure) AS lvl,
+     {internet: 4, lan: 3, vpn: 2, local: 1, internal: 0, host: 0} AS rank
+WITH t, rank, lvl, path ORDER BY rank[lvl] DESC, length(path)
+WITH t, rank, head(collect({lvl: lvl, path: path})) AS best
+WHERE rank[best.lvl] > rank[t.exposure]
+SET t.reach = best.lvl,
     t.reach_why = 'via ' + reduce(acc = '', r IN relationships(best.path) |
                     acc + CASE WHEN acc = '' THEN '' ELSE ' -> ' END
                     + startNode(r).name + ' (' + r.via + CASE WHEN r.router IS NOT NULL AND r.router <> '' THEN ' ' + r.router ELSE '' END + ')');
